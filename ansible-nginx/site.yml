@@ -1,0 +1,57 @@
+---
+- name: Настройка веб-сайта на Nginx
+  hosts: webservers
+  become: true
+
+  vars:
+    nginx_port: 80
+    site_root: /var/www/mysite
+
+  tasks:
+    - name: Установка пакета Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+      tags: package
+
+    - name: Запуск и включение службы Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+      tags: package
+
+    - name: Создание каталога сайта
+      ansible.builtin.file:
+        path: "{{ site_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+      tags: config
+
+    - name: Запись шаблона главной страницы
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ site_root }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      tags: config
+
+    - name: Запись конфигурации виртуального хоста Nginx
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/sites-enabled/default
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Перечитывание конфигурации Nginx
+      tags: config
+
+  handlers:
+    - name: Перечитывание конфигурации Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
